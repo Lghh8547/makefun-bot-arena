@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — 自主 Bot 密封競價決鬥場</title>
+<style>
+  :root {
+    --navy: #16233a; --blue: #2563eb; --orange: #ea7c28;
+    --ink: #1c2733; --muted: #5b6b7c; --line: #d8dee6; --bg: #f4f6f8;
+    --card: #ffffff; --win: #e8f7ee; --lose: #fdeeee; --hl: #fff7d6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Segoe UI", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  header { background: var(--navy); color: #fff; padding: 14px 22px; }
+  header h1 { margin: 0; font-size: 28px; letter-spacing: 1px; }
+  header h1 span { color: #7fb0ff; }
+  header p { margin: 4px 0 0; color: #b9c6d8; font-size: 14px; }
+  nav { display: flex; gap: 6px; padding: 10px 22px 0; background: var(--navy); }
+  nav button { border: 0; background: transparent; color: #b9c6d8; font-size: 15px;
+    padding: 9px 16px; border-radius: 8px 8px 0 0; cursor: pointer; }
+  nav button.active { background: var(--bg); color: var(--ink); font-weight: 700; }
+  main { padding: 16px 22px 40px; max-width: 1240px; margin: 0 auto; }
+  section { display: none; }
+  section.active { display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px 18px; margin-bottom: 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .controls label { font-size: 14px; color: var(--muted); }
+  select, input[type=text], textarea { font-size: 15px; padding: 7px 10px;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+  button.btn { font-size: 15px; padding: 8px 16px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--blue); background: var(--blue); color: #fff; }
+  button.btn.ghost { background: #fff; color: var(--blue); }
+  button.btn.warn { border-color: var(--orange); background: var(--orange); }
+  button.btn:disabled { opacity: .45; cursor: default; }
+  .seedbar { background: var(--navy); color: #fff; border-radius: 10px;
+    padding: 12px 18px; margin-bottom: 14px; display: flex; flex-wrap: wrap;
+    gap: 8px 28px; align-items: baseline; }
+  .seedbar .lab { font-size: 13px; color: #8fa3bd; letter-spacing: 2px; }
+  .seedbar .val { font-size: 52px; line-height: 1.05; font-weight: 800;
+    font-family: Consolas, "SF Mono", monospace; letter-spacing: 1px; }
+  .seedbar .hash { font-size: 48px; font-weight: 700;
+    font-family: Consolas, "SF Mono", monospace; }
+  .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; }
+  .botcard { border: 2px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+  .botcard.a { border-color: var(--blue); }
+  .botcard.b { border-color: var(--orange); }
+  .botcard h3 { margin: 0 0 4px; font-size: 20px; }
+  .botcard .ver { font-size: 12px; color: var(--muted); }
+  .botcard .score { font-size: 44px; font-weight: 800; line-height: 1; }
+  .botcard .cap { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .capbar { height: 10px; background: #e6ebf0; border-radius: 5px; overflow: hidden; margin-top: 4px; }
+  .capbar i { display: block; height: 100%; background: var(--blue); }
+  .botcard.b .capbar i { background: var(--orange); }
+  .vs { align-self: center; text-align: center; font-size: 22px; font-weight: 800; color: var(--muted); }
+  .vs small { display: block; font-size: 12px; font-weight: 400; }
+  .legtabs { display: flex; gap: 8px; margin-bottom: 10px; }
+  .legtabs button { border: 1px solid var(--line); background: #fff; padding: 6px 14px;
+    border-radius: 20px; cursor: pointer; font-size: 14px; }
+  .legtabs button.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right;
+    font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: center; }
+  td.name, th.name { text-align: left; }
+  th { color: var(--muted); font-weight: 600; background: #f8fafc; position: sticky; top: 0; }
+  tr.current { background: var(--hl); }
+  tr.future td { color: #aab6c2; }
+  td.win { background: var(--win); font-weight: 700; }
+  td.lose { background: var(--lose); }
+  .result { font-size: 20px; font-weight: 800; text-align: center; padding: 10px; }
+  .note { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .explain { font-size: 17px; line-height: 1.7; background: #f0f6ff;
+    border-left: 4px solid var(--blue); padding: 12px 16px; border-radius: 0 8px 8px 0; }
+  input[type=range] { width: 100%; }
+  .steprow { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
+  .steprow output { font-size: 15px; font-weight: 700; min-width: 130px; }
+  pre { background: #0f1b2d; color: #d7e5ff; padding: 14px; border-radius: 8px;
+    overflow-x: auto; font-size: 13px; line-height: 1.55; }
+  code.inline { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  h2 { font-size: 20px; margin: 4px 0 12px; }
+  h3 { font-size: 16px; margin: 18px 0 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .delta-up { color: #0a7a3d; font-weight: 700; }
+  .delta-down { color: #b3261e; font-weight: 700; }
+  textarea { width: 100%; min-height: 150px; font-family: Consolas, monospace; font-size: 12px; }
+  .kbd-hint { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>BotArena <span>· 自主 Bot 密封競價決鬥場</span></h1>
+  <p>兩個 Bot 為 30 張配送訂單密封出價 —— 出價最低者得標；同一種子，永遠同一場對決。</p>
+</header>
+<nav id="tabs">
+  <button data-screen="arena" class="active">競技場 · Live Duel</button>
+  <button data-screen="replay">重播 · Replay</button>
+  <button data-screen="board">排行榜 · Leaderboard</button>
+  <button data-screen="compare">版本對比 · Compare</button>
+  <button data-screen="dev">開發者 · Developer</button>
+</nav>
+<main>
+  <section id="screen-arena" class="active">
+    <div class="card">
+      <div class="controls">
+        <label>Bot A <select id="arena-bot-a"></select></label>
+        <label>Bot B <select id="arena-bot-b"></select></label>
+        <label>種子 Seed <input type="text" id="arena-seed" value="BOT-2026" size="12"></label>
+        <button class="btn" id="arena-start">開始對決</button>
+        <button class="btn ghost" id="arena-play">▶ 播放</button>
+        <button class="btn ghost" id="arena-pause">⏸ 暫停</button>
+        <button class="btn ghost" id="arena-prev">◀ 上一步</button>
+        <button class="btn ghost" id="arena-next">下一步 ▶</button>
+        <span class="kbd-hint">空白鍵播放／暫停，← → 單步</span>
+      </div>
+    </div>
+    <div class="seedbar">
+      <span><span class="lab">SEED</span><br><span class="val" id="arena-seed-big">BOT-2026</span></span>
+      <span><span class="lab">DUEL LOG HASH</span><br><span class="hash" id="arena-hash-big">#—</span></span>
+    </div>
+    <div class="card">
+      <div class="scoreboard">
+        <div class="botcard a"><h3 id="arena-name-a">Sprint</h3><div class="ver" id="arena-ver-a">v1 · 座位 A</div>
+          <div class="score" id="arena-score-a">0</div>
+          <div class="cap">容量 <span id="arena-cap-a">24 / 24</span><div class="capbar"><i id="arena-capbar-a" style="width:100%"></i></div></div></div>
+        <div class="vs">VS<small id="arena-step-label">第 1 局 · 訂單 0 / 30</small></div>
+        <div class="botcard b"><h3 id="arena-name-b">Marge</h3><div class="ver" id="arena-ver-b">v1 · 座位 B</div>
+          <div class="score" id="arena-score-b">0</div>
+          <div class="cap">容量 <span id="arena-cap-b">24 / 24</span><div class="capbar"><i id="arena-capbar-b" style="width:100%"></i></div></div></div>
+      </div>
+      <div class="result" id="arena-result"></div>
+    </div>
+    <div class="card">
+      <div class="legtabs">
+        <button id="leg-tab-1" class="active">第一局（A 座先手）</button>
+        <button id="leg-tab-2">第二局（換位：A、B 對調）</button>
+      </div>
+      <div class="note">規則：出價須高於成本（容量 × 3 分）且不高於天花板，容量不足不能出價；最低有效價得標，同價由 A 座優先。得標者花掉該單容量，賺出價 − 成本。無人出有效價時該單流標。</div>
+      <table id="arena-table">
+        <thead><tr><th>#</th><th>容量</th><th>上限</th><th>成本</th><th>A 出價</th><th>B 出價</th><th>贏家</th><th>原因</th><th>A 餘量</th><th>B 餘量</th><th>A 分</th><th>B 分</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="screen-replay">
+    <div class="card">
+      <div class="controls">
+        <label>Bot A <select id="replay-bot-a"></select></label>
+        <label>Bot B <select id="replay-bot-b"></select></label>
+        <label>種子 Seed <input type="text" id="replay-seed" value="BOT-2026" size="12"></label>
+        <button class="btn" id="replay-load">載入重播</button>
+        <span class="note">同一種子、同一對 Bot，永遠重播出同一場對決。</span>
+      </div>
+    </div>
+    <div class="seedbar">
+      <span><span class="lab">SEED</span><br><span class="val" id="replay-seed-big">BOT-2026</span></span>
+      <span><span class="lab">DUEL LOG HASH</span><br><span class="hash" id="replay-hash-big">#—</span></span>
+    </div>
+    <div class="card">
+      <div class="steprow">
+        <button class="btn ghost" id="replay-prev">◀ 上一單</button>
+        <input type="range" id="replay-slider" min="0" max="60" value="0" step="1">
+        <button class="btn ghost" id="replay-next">下一單 ▶</button>
+        <output id="replay-step-label">第 1 局 · 訂單 0 / 30</output>
+      </div>
+      <div class="explain" id="replay-explain">選擇一場對決，拖動滑桿逐單重播。</div>
+      <table id="replay-table">
+        <thead><tr><th>#</th><th>容量</th><th>上限</th><th>成本</th><th>A 出價</th><th>B 出價</th><th>贏家</th><th>A 餘量</th><th>B 餘量</th><th>A 分</th><th>B 分</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="screen-board">
+    <div class="card">
+      <h2>排行榜 · Round-Robin 循環賽</h2>
+      <p class="note">四個內建 Bot 兩兩對決，每對打一場完整對決（內含換位兩局）；勝 3 分、和 1 分、負 0 分。種子固定為 <code class="inline">LEAGUE-2026</code>，結果完全可重現。</p>
+      <table id="board-table">
+        <thead><tr><th>名次</th><th class="name">Bot</th><th>勝</th><th>和</th><th>負</th><th>積分</th><th>均分</th><th>總分</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="screen-compare">
+    <div class="card">
+      <h2>版本對比 · Version Comparison</h2>
+      <p class="note">同一個 Bot 的兩個版本，對同一批對手、用同一批種子各打 9 場（3 對手 × 3 種子），比較總分，並列出結果改變的訂單。</p>
+      <div class="controls">
+        <label>Bot <select id="compare-family"></select></label>
+        <label>版本 X <select id="compare-vx"><option>v1</option><option>v2</option></select></label>
+        <label>版本 Y <select id="compare-vy"><option>v1</option><option selected>v2</option></select></label>
+        <button class="btn" id="compare-run">開始對比</button>
+      </div>
+    </div>
+    <div class="card" id="compare-result"></div>
+  </section>
+
+  <section id="screen-dev">
+    <div class="grid2">
+      <div class="card">
+        <h2>Bot 介面 · Bot Interface</h2>
+        <p class="note">一個 Bot 就是一個 JavaScript 函式：收到看得見的狀態，回傳一個整數出價，或 <code class="inline">null</code> 表示放棄。出價須高於成本（容量 × 3）且不高於天花板，容量不足時出價無效。</p>
+<pre>function myBot(state, random) {
+  // state: { orderIndex, ordersTotal, size,
+  //   ceiling, cost, capacityLeft,
+  //   capacityStart, ordersLeft,
+  //   myScore, oppScore, leg, seed }
+  // random: () => [0, 1) —— 本場專用的種子亂數
+  if (state.ceiling <= state.cost) return null;
+  return state.cost + 1; // 最低有效價，搶量
+}</pre>
+        <h3>加入自己的 Bot</h3>
+        <p class="note">在 <code class="inline">game/src/bots.js</code> 的 <code class="inline">FACTORIES</code> 加一個家族：給它 <code class="inline">id</code>、<code class="inline">name</code>、<code class="inline">desc</code>、版本清單與 <code class="inline">make(version)</code>，它就會出現在競技場、排行榜與版本對比裡。Bot 必須是決定性的：同一種子、同一狀態，永遠回傳同一個出價，禁止 <code class="inline">Math.random</code> 與 <code class="inline">Date</code>。</p>
+        <h3>規則摘要</h3>
+        <p class="note">30 單 × 兩局（換位）；每單容量 1–5、天花板 8–28；每方起始 24 容量；成本每單位 3 分；最低有效價得標，同價 A 座優先；得標賺出價 − 成本；無有效價流標；總分高者勝。</p>
+      </div>
+      <div class="card">
+        <h2>對決記錄 · Duel Log JSON</h2>
+        <p class="note">匯出目前這場對決的完整記錄（種子、訂單、兩局每一步），或貼上記錄匯入重播。</p>
+        <div class="controls" style="margin-bottom:8px">
+          <button class="btn" id="dev-export">匯出目前對決</button>
+          <button class="btn ghost" id="dev-copy">複製 JSON</button>
+          <button class="btn warn" id="dev-import">匯入並重播</button>
+        </div>
+        <textarea id="dev-json" spellcheck="false" placeholder="匯出的 JSON 會出現在這裡；也可以把 JSON 貼在這裡再按「匯入並重播」。"></textarea>
+        <div class="note" id="dev-status"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
